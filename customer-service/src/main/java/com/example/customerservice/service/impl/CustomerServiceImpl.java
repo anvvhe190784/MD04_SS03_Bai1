@@ -1,13 +1,16 @@
 package com.example.customerservice.service.impl;
 
-import com.example.customerservice.dto.CustomerRequest;
-import com.example.customerservice.dto.CustomerResponse;
+import com.example.customerservice.dto.CustomerRequestDTO;
+import com.example.customerservice.dto.CustomerResponseDTO;
+import com.example.customerservice.dto.LoginRequestDTO;
 import com.example.customerservice.entity.Customer;
 import com.example.customerservice.exception.DuplicateResourceException;
+import com.example.customerservice.exception.InvalidCredentialsException;
 import com.example.customerservice.exception.ResourceNotFoundException;
 import com.example.customerservice.repository.CustomerRepository;
 import com.example.customerservice.service.CustomerService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,10 +23,11 @@ import java.util.stream.Collectors;
 public class CustomerServiceImpl implements CustomerService {
 
     private final CustomerRepository customerRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     @Transactional
-    public CustomerResponse createCustomer(CustomerRequest request) {
+    public CustomerResponseDTO register(CustomerRequestDTO request) {
         if (customerRepository.existsByEmail(request.getEmail())) {
             throw new DuplicateResourceException("Email " + request.getEmail() + " đã được sử dụng!");
         }
@@ -31,74 +35,53 @@ public class CustomerServiceImpl implements CustomerService {
         Customer customer = Customer.builder()
                 .fullName(request.getFullName())
                 .email(request.getEmail())
-                .password(request.getPassword())
-                .address(request.getAddress())
+                .password(passwordEncoder.encode(request.getPassword()))
                 .build();
 
         Customer savedCustomer = customerRepository.save(customer);
-        return mapToResponse(savedCustomer);
+        return mapToResponseDTO(savedCustomer);
     }
 
     @Override
-    public CustomerResponse getCustomerById(Long id) {
+    public CustomerResponseDTO getCustomerById(Long id) {
         Customer customer = customerRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khách hàng với ID: " + id));
-        return mapToResponse(customer);
+                .orElseThrow(() -> new ResourceNotFoundException("Khách hàng với ID " + id + " không tồn tại!"));
+        return mapToResponseDTO(customer);
     }
 
     @Override
-    public CustomerResponse getCustomerByEmail(String email) {
-        Customer customer = customerRepository.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khách hàng với email: " + email));
-        return mapToResponse(customer);
-    }
+    public CustomerResponseDTO login(LoginRequestDTO request) {
+        Customer customer = customerRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new InvalidCredentialsException("email or password incorrect"));
 
-    @Override
-    public List<CustomerResponse> getAllCustomers() {
-        return customerRepository.findAll().stream()
-                .map(this::mapToResponse)
-                .collect(Collectors.toList());
-    }
-
-    @Override
-    @Transactional
-    public CustomerResponse updateCustomer(Long id, CustomerRequest request) {
-        Customer customer = customerRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khách hàng với ID: " + id));
-
-        if (!customer.getEmail().equals(request.getEmail()) && customerRepository.existsByEmail(request.getEmail())) {
-            throw new DuplicateResourceException("Email " + request.getEmail() + " đã được sử dụng!");
+        if (!passwordEncoder.matches(request.getPassword(), customer.getPassword())) {
+            throw new InvalidCredentialsException("email or password incorrect");
         }
 
-        customer.setFullName(request.getFullName());
-        customer.setEmail(request.getEmail());
-        customer.setPassword(request.getPassword());
-        customer.setAddress(request.getAddress());
+        return mapToResponseDTO(customer);
+    }
 
-        Customer updatedCustomer = customerRepository.save(customer);
-        return mapToResponse(updatedCustomer);
+    @Override
+    public List<CustomerResponseDTO> getAllCustomers() {
+        return customerRepository.findAll().stream()
+                .map(this::mapToResponseDTO)
+                .collect(Collectors.toList());
     }
 
     @Override
     @Transactional
     public void deleteCustomer(Long id) {
         if (!customerRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Không tìm thấy khách hàng với ID: " + id);
+            throw new ResourceNotFoundException("Khách hàng với ID " + id + " không tồn tại!");
         }
         customerRepository.deleteById(id);
     }
 
-    @Override
-    public boolean existsById(Long id) {
-        return customerRepository.existsById(id);
-    }
-
-    private CustomerResponse mapToResponse(Customer customer) {
-        return CustomerResponse.builder()
+    private CustomerResponseDTO mapToResponseDTO(Customer customer) {
+        return CustomerResponseDTO.builder()
                 .id(customer.getId())
                 .fullName(customer.getFullName())
                 .email(customer.getEmail())
-                .address(customer.getAddress())
                 .build();
     }
 }

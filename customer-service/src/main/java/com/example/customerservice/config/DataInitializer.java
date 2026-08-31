@@ -5,6 +5,7 @@ import com.example.customerservice.repository.CustomerRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.List;
 public class DataInitializer implements CommandLineRunner {
 
     private final CustomerRepository customerRepository;
+    private final PasswordEncoder passwordEncoder;
 
     @Override
     public void run(String... args) {
@@ -23,26 +25,23 @@ public class DataInitializer implements CommandLineRunner {
             Customer c1 = Customer.builder()
                     .fullName("Nguyen Van A")
                     .email("nguyenvana@example.com")
-                    .password("secret123")
-                    .address("123 Nguyen Trai, Ha Noi")
+                    .password(passwordEncoder.encode("secret123"))
                     .build();
 
             Customer c2 = Customer.builder()
                     .fullName("Tran Thi B")
                     .email("tranthib@example.com")
-                    .password("secret456")
-                    .address("456 Le Loi, Da Nang")
+                    .password(passwordEncoder.encode("secret456"))
                     .build();
 
             Customer c3 = Customer.builder()
                     .fullName("Le Van C")
                     .email("levanc@example.com")
-                    .password("secret789")
-                    .address("789 Nguyen Hue, TP Ho Chi Minh")
+                    .password(passwordEncoder.encode("secret789"))
                     .build();
 
             customerRepository.saveAll(List.of(c1, c2, c3));
-            log.info("Khởi tạo hoàn tất 3 khách hàng mẫu.");
+            log.info("Khởi tạo hoàn tất 3 khách hàng mẫu (mật khẩu đã được mã hóa BCrypt).");
         }
     }
 }
